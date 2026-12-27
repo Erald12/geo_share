@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hello User</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 480px; margin: 3rem auto; padding: 0 1rem; }
+    #status { margin-top: 1rem; color: #333; }
+    #fallback { display: none; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #ddd; }
+    input, button { padding: 0.65rem 0.9rem; font-size: 1rem; }
+    input { width: 100%; box-sizing: border-box; margin-bottom: 0.75rem; }
+  </style>
+</head>
+<body>
+  <h1>Hello User</h1>
+  <p id="status">Requesting location permission...</p>
+
+  <form id="fallback">
+    <p>Optional fallback: enter your city or postal/ZIP code instead.</p>
+    <input id="cityZipInput" type="text" maxlength="120" placeholder="e.g., Meycauayan or 3020" required />
+    <button type="submit">Submit City / ZIP</button>
+  </form>
+
+  <script>
+    const token = {{ token | tojson }};
+    const statusEl = document.getElementById("status");
+    const fallbackForm = document.getElementById("fallback");
+    const cityZipInput = document.getElementById("cityZipInput");
+    let submitted = false;
+
+    async function postPayload(payload) {
+      const res = await fetch(`/api/submit-location/${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        submitted = true;
+        fallbackForm.style.display = "none";
+        statusEl.textContent = "Location shared. Thank you.";
+      } else {
+        statusEl.textContent = "Could not submit location (link may have expired).";
+      }
+    }
+
+    fallbackForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (submitted) return;
+      const value = cityZipInput.value.trim();
+      if (!value) return;
+      await postPayload({ mode: "manual", city_or_zip: value });
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      if (!("geolocation" in navigator)) {
+        statusEl.textContent = "Geolocation is not supported by this browser.";
+        fallbackForm.style.display = "block";
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          if (submitted) return;
+          await postPayload({
+            mode: "gps",
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+          });
+        },
+        (err) => {
+          if (submitted) return;
+          statusEl.textContent = `Permission denied or unavailable (${err.message}).`;
+          fallbackForm.style.display = "block";
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    });
+  </script>
+</body>
+</html>
