@@ -68,7 +68,7 @@ pkg update -y && pkg install -y proot-distro cloudflared
 proot-distro install ubuntu   # skip if already installed
 proot-distro login ubuntu
 
-2. go to geo_share:
+2. go to geo_share or after git clone:
 cd ~/geo_share
 
 3. Install Python and create environment and activate:
