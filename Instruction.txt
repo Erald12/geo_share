@@ -73,16 +73,15 @@ cd ~/geo_share
 
 3. Install Python and create environment and activate:
 apt update && apt install -y python3 python3-pip python3-venv
-python3 -m venv .venv
-source .venv/bin/activate
+python3 -m venv ~/venvs/project
+source ~/venvs/project/bin/activate
 
 4.  Install Requirements:
 pip install -r requirements.txt
 
 5. Run the app.py
-PORT=5000 python3 ~/geo_share/app.py
+PORT=5000 python app.py
 
 6. Open new window and run start_tunnel_and_link.sh:
-chmod +x ~/start_tunnel_and_link.sh
-~/start_tunnel_and_link.sh 5000 http2
+bash ./start_tunnel_and_link.sh 5000 http2
 
