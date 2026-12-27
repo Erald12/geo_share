@@ -32,10 +32,24 @@ if [ -z "$PUBLIC_BASE" ]; then
 fi
 
 echo "Tunnel URL: $PUBLIC_BASE"
-RESPONSE="$(curl -fsS -X POST "${PUBLIC_BASE}/api/create-link")"
+
+# Wait briefly for DNS propagation inside proot before hitting the public URL.
+HOST="${PUBLIC_BASE#https://}"
+for _ in $(seq 1 15); do
+  if getent ahosts "$HOST" >/dev/null 2>&1; then
+    break
+  fi
+  sleep 1
+done
+
+if ! RESPONSE="$(curl -fsS -X POST "${PUBLIC_BASE}/api/create-link" 2>/dev/null)"; then
+  echo "DNS lookup failed inside proot; minting token via 127.0.0.1:${PORT}..."
+  RESPONSE="$(curl -fsS -X POST "http://127.0.0.1:${PORT}/api/create-link")"
+fi
+
 echo "Create-link response: $RESPONSE"
 
-TOKEN="$(printf '%s' "$RESPONSE" | sed -n 's/.*"token"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+TOKEN="$(printf '%s' "$RESPONSE" | python3 -c 'import json, sys; print(json.load(sys.stdin).get("token", ""))' 2>/dev/null || true)"
 if [ -n "$TOKEN" ]; then
   SHARE_URL="${PUBLIC_BASE}/share/${TOKEN}"
   echo "Share URL: $SHARE_URL"
