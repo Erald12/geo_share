@@ -6,15 +6,24 @@
   <title>Hello User</title>
   <style>
     body { font-family: system-ui, sans-serif; max-width: 480px; margin: 3rem auto; padding: 0 1rem; }
-    #status { margin-top: 1rem; color: #333; }
+    #status { margin-top: 1rem; color: #333; line-height: 1.5; }
+    #browserHint { display: none; margin-top: 1rem; padding: 0.75rem 1rem; background: #f5f5f5; border-radius: 6px; }
     #fallback { display: none; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #ddd; }
     input, button { padding: 0.65rem 0.9rem; font-size: 1rem; }
     input { width: 100%; box-sizing: border-box; margin-bottom: 0.75rem; }
+    button { cursor: pointer; }
+    .secondary { margin-top: 0.5rem; }
   </style>
 </head>
 <body>
   <h1>Hello User</h1>
   <p id="status">Requesting location permission...</p>
+
+  <div id="browserHint">
+    <div>Opened in an in-app browser (like Messenger)? Tap <strong>...</strong> &rarr; <strong>Open in Chrome / System Browser</strong> for GPS, or use the fallback below.</div>
+    <button id="copyBtn" class="secondary" type="button">Copy Link</button>
+    <span id="copyStatus" style="margin-left: 0.5rem; font-size: 0.9rem;"></span>
+  </div>
 
   <form id="fallback">
     <p>Optional fallback: enter your city or postal/ZIP code instead.</p>
@@ -25,9 +34,28 @@
   <script>
     const token = {{ token | tojson }};
     const statusEl = document.getElementById("status");
+    const browserHint = document.getElementById("browserHint");
+    const copyBtn = document.getElementById("copyBtn");
+    const copyStatus = document.getElementById("copyStatus");
     const fallbackForm = document.getElementById("fallback");
     const cityZipInput = document.getElementById("cityZipInput");
     let submitted = false;
+
+    copyBtn.addEventListener("click", async () => {
+      const url = window.location.href;
+      try {
+        await navigator.clipboard.writeText(url);
+        copyStatus.textContent = "Copied.";
+      } catch {
+        const temp = document.createElement("textarea");
+        temp.value = url;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand("copy");
+        document.body.removeChild(temp);
+        copyStatus.textContent = "Copied.";
+      }
+    });
 
     async function postPayload(payload) {
       const res = await fetch(`/api/submit-location/${token}`, {
@@ -37,6 +65,7 @@
       });
       if (res.ok) {
         submitted = true;
+        browserHint.style.display = "none";
         fallbackForm.style.display = "none";
         statusEl.textContent = "Location shared. Thank you.";
       } else {
@@ -55,6 +84,7 @@
     window.addEventListener("DOMContentLoaded", () => {
       if (!("geolocation" in navigator)) {
         statusEl.textContent = "Geolocation is not supported by this browser.";
+        browserHint.style.display = "block";
         fallbackForm.style.display = "block";
         return;
       }
@@ -71,7 +101,12 @@
         },
         (err) => {
           if (submitted) return;
-          statusEl.textContent = `Permission denied or unavailable (${err.message}).`;
+          if (err.code === 1) {
+            statusEl.textContent = "Location permission was denied.";
+          } else {
+            statusEl.textContent = `Location unavailable (${err.message}).`;
+          }
+          browserHint.style.display = "block";
           fallbackForm.style.display = "block";
         },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
